@@ -1,11 +1,16 @@
 // Public model-page snapshot checked 2026-09-18; sources are in docs/openai-models.md.
-// GPT-6 Sol/Luna input and output checked 2026-09-23.
+// GPT-6/6.1/6.2 input and output rechecked 2026-12-03.
 // Only exact documented IDs/aliases/snapshots qualify. Azure deployment names alone
 // do not establish capabilities, and input_file is a content type, not a modality.
 const visionModels = new Set([
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
+  'gpt-6.1-terra',
+  'gpt-6.1-sol',
   'gpt-6-sol',
   'gpt-6-luna',
   'gpt-6-astra',
+  'gpt-6-cyber',
   'gpt-5.6-sol',
   'gpt-5.6-terra',
   'gpt-5.6-luna',
@@ -55,7 +60,16 @@ const realtimeModels = new Set([
   'gpt-realtime-mini-2025-12-15'
 ])
 // Output profiles are added only for models whose output has been verified here.
-const textOutputModels = new Set(['gpt-6-sol', 'gpt-6-luna'])
+const textOutputModels = new Set([
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
+  'gpt-6.1-terra',
+  'gpt-6.1-sol',
+  'gpt-6-sol',
+  'gpt-6-luna',
+  'gpt-6-astra',
+  'gpt-6-cyber'
+])
 
 function getModelInputModalities(modelId, upstream = {}) {
   // Provider metadata may describe a narrower deployment or a custom audio model.

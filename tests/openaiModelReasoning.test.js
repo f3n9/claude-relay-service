@@ -4,6 +4,9 @@ const supported = (model) => model.supported_reasoning_levels.map((level) => lev
 const fromStandard = (id) => normalizeModelCatalog({ data: [{ id }] }, {}).models[0]
 
 test.each([
+  ['gpt-6.2-astra', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
+  ['gpt-6.2-sol', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
+  ['gpt-6.1-terra', ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
   ['gpt-6.1-sol', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
   ['gpt-6-sol', ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
   ['gpt-6-luna', ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'medium'],
@@ -31,7 +34,9 @@ test.each([
   'gpt-5.6-sol-custom',
   'gpt-5.4-mini',
   'gpt-5.5-pro',
-  'gpt-6.1-sol-custom'
+  'gpt-6.1-sol-custom',
+  'gpt-6.2-sol-custom',
+  'gpt-6.2-astra-2099-01-01'
 ])('uses a conservative medium fallback for unmatched %s', (id) => {
   expect(supported(fromStandard(id))).toEqual(['medium'])
   expect(fromStandard(id).default_reasoning_level).toBe('medium')

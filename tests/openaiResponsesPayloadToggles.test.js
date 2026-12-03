@@ -214,40 +214,52 @@ describe('openai responses payload toggles', () => {
     )
   })
 
-  test.each([false, true])(
-    'preserves image and file inputs with Codex adaptation %s',
-    async (adaptation) => {
-      const content = [
-        { type: 'input_text', text: 'Compare the image and document.' },
-        { type: 'input_image', image_url: 'data:image/png;base64,aW1hZ2U=', detail: 'high' },
-        {
-          type: 'input_file',
-          filename: 'report.pdf',
-          file_data: 'data:application/pdf;base64,JVBERi0xLjcK',
-          detail: 'high'
-        },
-        { type: 'input_file', file_id: 'file-from-selected-provider' },
-        { type: 'input_file', file_url: 'https://example.test/report.docx' }
-      ]
-      const req = createReq({
-        body: {
-          model: 'gpt-5.6-sol',
-          stream: false,
-          input: [{ type: 'message', role: 'user', content }]
-        },
-        apiKeyOverrides: {
-          enableOpenAIResponsesCodexAdaptation: adaptation,
-          enableOpenAIResponsesPayloadRules: false
-        }
-      })
-      await openaiRoutes.handleResponses(req, createRes())
-      expect(openaiResponsesRelayService.handleRequest).toHaveBeenCalledTimes(1)
-      expect(openaiResponsesRelayService.handleRequest.mock.calls[0][0].body.input).toEqual([
-        { type: 'message', role: 'user', content }
-      ])
-      expect(req.body.model).toBe('gpt-5.6-sol')
-    }
-  )
+  test.each(
+    [
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-sol',
+      'gpt-6.1-terra',
+      'gpt-6-astra',
+      'gpt-6-sol',
+      'gpt-6-luna',
+      'gpt-5.6-sol'
+    ].flatMap((model) => [false, true].map((adaptation) => [model, adaptation]))
+  )('preserves %s image and file inputs with Codex adaptation %s', async (model, adaptation) => {
+    const content = [
+      { type: 'input_text', text: 'Compare the image and document.' },
+      { type: 'input_image', image_url: 'data:image/png;base64,aW1hZ2U=', detail: 'high' },
+      { type: 'input_image', image_url: 'https://example.test/photo.png', detail: 'auto' },
+      { type: 'input_image', file_id: 'file-image-from-selected-provider', detail: 'low' },
+      {
+        type: 'input_file',
+        filename: 'report.pdf',
+        file_data: 'data:application/pdf;base64,JVBERi0xLjcK',
+        detail: 'high'
+      },
+      { type: 'input_file', file_id: 'file-from-selected-provider' },
+      { type: 'input_file', file_url: 'https://example.test/report.docx' }
+    ]
+    const req = createReq({
+      body: {
+        model,
+        stream: false,
+        reasoning: { effort: 'high' },
+        input: [{ type: 'message', role: 'user', content }]
+      },
+      apiKeyOverrides: {
+        enableOpenAIResponsesCodexAdaptation: adaptation,
+        enableOpenAIResponsesPayloadRules: false
+      }
+    })
+    await openaiRoutes.handleResponses(req, createRes())
+    expect(openaiResponsesRelayService.handleRequest).toHaveBeenCalledTimes(1)
+    expect(openaiResponsesRelayService.handleRequest.mock.calls[0][0].body.input).toEqual([
+      { type: 'message', role: 'user', content }
+    ])
+    expect(req.body.model).toBe(model)
+    expect(req.body.reasoning.effort).toBe('high')
+  })
 
   test('applies Codex adaptation only when adaptation toggle is on', async () => {
     const req = createReq({

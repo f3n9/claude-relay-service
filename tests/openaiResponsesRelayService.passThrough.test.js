@@ -1,5 +1,7 @@
 const { EventEmitter } = require('events')
 const { PassThrough } = require('stream')
+const express = require('express')
+const request = require('supertest')
 
 jest.mock('axios', () => jest.fn())
 
@@ -154,9 +156,20 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
     expect(getHeader(options.headers, 'x-api-key')).toBeUndefined()
   })
 
-  it.each([false, true])(
-    'forwards image and file content to Azure with passThrough %s',
-    async (passThrough) => {
+  it.each(
+    [
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-sol',
+      'gpt-6.1-terra',
+      'gpt-6-astra',
+      'gpt-6-sol',
+      'gpt-6-luna',
+      'gpt-5.6-sol'
+    ].flatMap((model) => [false, true].map((passThrough) => [model, passThrough]))
+  )(
+    'forwards %s image and file content to Azure with passThrough %s',
+    async (model, passThrough) => {
       const account = {
         id: 'resp-1',
         name: 'Azure',
@@ -168,14 +181,17 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
       openaiResponsesAccountService.getAccount.mockResolvedValue(account)
       filterForOpenAI.mockReturnValue({})
       const body = {
-        model: 'gpt-5.6-sol',
+        model,
         stream: false,
+        reasoning: { effort: 'high' },
         input: [
           {
             role: 'user',
             content: [
               { type: 'input_text', text: 'Compare these attachments.' },
               { type: 'input_image', image_url: 'data:image/png;base64,aW1hZ2U=', detail: 'high' },
+              { type: 'input_image', image_url: 'https://example.test/photo.png', detail: 'auto' },
+              { type: 'input_image', file_id: 'file-image-from-selected-provider', detail: 'low' },
               {
                 type: 'input_file',
                 filename: 'report.pdf',
@@ -236,6 +252,82 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
     expect(getHeader(options.headers, 'User-Agent')).toBe('account-ua/9.9')
     expect(getHeader(options.headers, 'authorization')).toBe('Bearer upstream-api-key')
   })
+
+  it.each([false, true])(
+    'relays GPT-6 image requests over real HTTP with passThrough %s',
+    async (passThrough) => {
+      const received = []
+      const upstream = express()
+      upstream.use(express.json())
+      upstream.post('/openai/v1/responses', (req, res) => {
+        received.push(req.body)
+        res.json({ id: 'response-test', model: req.body.model, output: [] })
+      })
+      const server = upstream.listen(0, '127.0.0.1')
+      await new Promise((resolve) => server.once('listening', resolve))
+      try {
+        const account = {
+          id: 'http-image-test',
+          apiKey: 'provider-test-key',
+          dailyQuota: '0',
+          passThrough,
+          baseApi: `http://127.0.0.1:${server.address().port}/openai/v1`
+        }
+        openaiResponsesAccountService.getAccount.mockResolvedValue(account)
+        filterForOpenAI.mockReturnValue({})
+        axios.mockImplementation(jest.requireActual('axios'))
+        const relay = express()
+        relay.use(express.json())
+        const routes = express.Router()
+        routes.post('/v1/responses', async (req, res) => {
+          await openaiResponsesRelayService.handleRequest(req, res, account, { id: 'key-1' })
+        })
+        relay.use('/openai', routes)
+        for (const model of [
+          'gpt-6.2-astra',
+          'gpt-6.2-sol',
+          'gpt-6.1-sol',
+          'gpt-6.1-terra',
+          'gpt-6-astra',
+          'gpt-6-sol',
+          'gpt-6-luna'
+        ]) {
+          const body = {
+            model,
+            stream: false,
+            reasoning: { effort: 'high' },
+            input: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'input_text', text: 'Describe this image.' },
+                  {
+                    type: 'input_image',
+                    image_url:
+                      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=',
+                    detail: 'high'
+                  },
+                  {
+                    type: 'input_image',
+                    image_url: 'https://example.test/photo.png',
+                    detail: 'auto'
+                  },
+                  { type: 'input_image', file_id: 'file-image-test', detail: 'low' }
+                ]
+              }
+            ]
+          }
+          const res = await request(relay).post('/openai/v1/responses').send(body)
+          expect(res.status).toBe(200)
+          expect(res.body.model).toBe(model)
+          expect(received[received.length - 1]).toEqual(body)
+        }
+        expect(received).toHaveLength(7)
+      } finally {
+        await new Promise((resolve) => server.close(resolve))
+      }
+    }
+  )
 })
 
 describe('openaiResponsesRelayService _appendApiVersion', () => {

@@ -402,7 +402,19 @@ test('supplements Azure standard models with reasoning options on both aliases',
 test.each(['data', 'models'])(
   'both discovery aliases supplement new models in %s catalogs only when allowed',
   async (format) => {
-    const ids = ['gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol']
+    const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
+    const profiles = [
+      ['gpt-6.2-astra', efforts],
+      ['gpt-6.2-sol', efforts],
+      ['gpt-6.1-sol', efforts],
+      ['gpt-6.1-terra', ['none', ...efforts]],
+      ['gpt-6-astra', efforts],
+      ['gpt-6-sol', ['none', ...efforts]],
+      ['gpt-6-luna', ['none', ...efforts]],
+      ['gpt-6-cyber', ['medium']]
+    ]
+    const allowedIds = profiles.map(([id]) => id)
+    const ids = [...allowedIds, 'gpt-5.6-sol']
     const entries = ids.map((id) => ({ [format === 'data' ? 'id' : 'slug']: id }))
     axios.get.mockResolvedValue({ status: 200, data: { [format]: entries } })
     const account = {
@@ -410,7 +422,7 @@ test.each(['data', 'models'])(
       accessToken: 'encrypted',
       apiKey: 'provider-secret',
       baseApi: 'https://provider.test/v1',
-      modelDiscoveryPatterns: ['gpt-6-*']
+      modelDiscoveryPatterns: ['gpt-6*']
     }
     scheduler.selectAccountForApiKey.mockResolvedValue({
       accountId: 'account-1',
@@ -421,33 +433,30 @@ test.each(['data', 'models'])(
     for (const path of ['/openai/models', '/openai/v1/models']) {
       const res = await getModels(path)
       expect(res.status).toBe(200)
-      expect(res.body.models.map((model) => model.slug)).toEqual(ids.slice(0, 2))
-      expect(res.body.data.map((model) => model.id)).toEqual(ids.slice(0, 2))
+      expect(res.body.models.map((model) => model.slug)).toEqual(allowedIds)
+      expect(res.body.data.map((model) => model.id)).toEqual(allowedIds)
       if (format === 'data') {
-        expect(res.body.data).toEqual(entries.slice(0, 2))
+        expect(res.body.data).toEqual(entries.slice(0, allowedIds.length))
       }
-      for (const model of res.body.models) {
+      for (const [index, model] of res.body.models.entries()) {
         expect(model.input_modalities).toEqual(['text', 'image'])
         expect(model.output_modalities).toEqual(['text'])
         expect(model.default_reasoning_level).toBe('medium')
-        expect(model.supported_reasoning_levels.map((level) => level.effort)).toEqual([
-          'none',
-          'low',
-          'medium',
-          'high',
-          'xhigh',
-          'max'
-        ])
+        expect(model.supported_reasoning_levels.map((level) => level.effort)).toEqual(
+          profiles[index][1]
+        )
       }
       key.enableModelRestriction = true
-      key.restrictedModels = ['gpt-6-luna']
-      expect((await getModels(path)).body.models.map((model) => model.slug)).toEqual(['gpt-6-sol'])
+      key.restrictedModels = ['gpt-6.2-astra', 'gpt-6-luna']
+      expect((await getModels(path)).body.models.map((model) => model.slug)).toEqual(
+        allowedIds.filter((id) => !key.restrictedModels.includes(id))
+      )
       key.enableModelRestriction = false
       account.modelDiscoveryPatterns = ['gpt-5.6-*']
       expect((await getModels(path)).body.models.map((model) => model.slug)).toEqual([
         'gpt-5.6-sol'
       ])
-      account.modelDiscoveryPatterns = ['gpt-6-*']
+      account.modelDiscoveryPatterns = ['gpt-6*']
     }
     axios.get.mockResolvedValue({ status: 200, data: { [format]: [] } })
     expect((await getModels()).body.models).toEqual([])
@@ -457,6 +466,10 @@ test.each(['data', 'models'])(
 test('real HTTP preserves Azure input capabilities through both discovery aliases', async () => {
   const upstream = express()
   const data = [
+    { id: 'gpt-6.2-astra', object: 'model' },
+    { id: 'gpt-6.2-sol', object: 'model' },
+    { id: 'gpt-6.1-sol', object: 'model' },
+    { id: 'gpt-6.1-terra', object: 'model' },
     { id: 'gpt-5.6-sol', object: 'model' },
     { id: 'gpt-audio', object: 'model' },
     { id: 'private-audio-deployment', object: 'model', input_modalities: ['text', 'audio'] },
@@ -482,6 +495,10 @@ test('real HTTP preserves Azure input capabilities through both discovery aliase
       expect(res.status).toBe(200)
       expect(res.body.data).toEqual(data)
       expect(res.body.models.map((model) => [model.slug, model.input_modalities])).toEqual([
+        ['gpt-6.2-astra', ['text', 'image']],
+        ['gpt-6.2-sol', ['text', 'image']],
+        ['gpt-6.1-sol', ['text', 'image']],
+        ['gpt-6.1-terra', ['text', 'image']],
         ['gpt-5.6-sol', ['text', 'image']],
         ['gpt-audio', ['text', 'audio']],
         ['private-audio-deployment', ['text', 'audio']],
@@ -493,6 +510,31 @@ test('real HTTP preserves Azure input capabilities through both discovery aliase
     await new Promise((resolve) => server.close(resolve))
   }
 })
+
+test.each(['data', 'models'])(
+  'both discovery aliases preserve explicit GPT-6 capabilities in %s catalogs',
+  async (format) => {
+    const ids = ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.1-terra']
+    const entries = ids.map((id, index) => ({
+      [format === 'data' ? 'id' : 'slug']: id,
+      input_modalities: index % 2 ? [] : ['text'],
+      output_modalities: ['audio'],
+      default_reasoning_level: null,
+      supported_reasoning_levels: []
+    }))
+    axios.get.mockResolvedValue({ status: 200, data: { [format]: entries } })
+    for (const path of ['/openai/models', '/openai/v1/models']) {
+      const res = await getModels(path)
+      expect(res.status).toBe(200)
+      for (const [index, model] of res.body.models.entries()) {
+        const { id: _id, slug: _slug, ...capabilities } = entries[index]
+        expect(model.slug).toBe(ids[index])
+        expect(model).toMatchObject(capabilities)
+      }
+      expect(res.body.models).toHaveLength(ids.length)
+    }
+  }
+)
 
 test.each(['data', 'models'])(
   'both discovery aliases supplement GPT-6.1 Sol reasoning in %s catalogs',

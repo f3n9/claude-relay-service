@@ -79,11 +79,11 @@ gpt-5.6-*
 
 仅补充模型目录中的 `supported_reasoning_levels` 和 `default_reasoning_level`，
 不修改 Responses 请求中的 `reasoning.effort`。客户端选择后仍由后端验证参数。
-以下能力范围于 **2026-09-05** 核对 OpenAI 官方公开模型页：
+GPT-6/6.1/6.2 的能力见下方 2026-12-03 核对结果；以下原有模型的能力范围于
+**2026-09-05** 核对 OpenAI 官方公开模型页：
 
 | 模型 ID（完整匹配） | 支持的 effort | 目录默认值 |
 | --- | --- | --- |
-| `gpt-6-astra` | `low`, `medium`, `high`, `xhigh`, `max` | `medium`（本服务选定） |
 | `gpt-5.6-sol` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `gpt-5.6-terra` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
 | `gpt-5.6-luna` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `medium` |
@@ -93,45 +93,66 @@ gpt-5.6-*
 | `gpt-image-2` | 无公开 reasoning effort 选项（空数组） | `null` |
 | 其他模型 | `medium` | `medium`（通用兜底） |
 
-### GPT-6.1 Sol（2026-10-06）
+### GPT-6 / 6.1 / 6.2（2026-12-03）
 
-已核对官方模型页：`gpt-6.1-sol` 支持 `low`、`medium`、`high`、`xhigh`、`max`，
-默认 `medium`，不支持 `none` 或 `minimal`。上游省略推理字段时，
-`/openai/models` 和 `/openai/v1/models` 的 `models` 条目均补充上述五档
-`supported_reasoning_levels`（含描述）和 `default_reasoning_level: "medium"`。
-兼容标准 `data` 和原生 `models` 目录；上游明确返回的推理字段仍优先保留，
-标准 `data` 列表保持原样。仅匹配完整模型 ID，不自动添加模型或推断自定义部署名。
+已重新核对官方模型目录、各型号模型页和推理指南：
 
-来源：https://developers.openai.com/api/docs/models/gpt-6.1-sol
+| 模型 ID（完整匹配） | 输入模态 | 输出模态 | 支持的 effort | 目录默认值 |
+| --- | --- | --- | --- | --- |
+| `gpt-6.2-astra`、`gpt-6.2-sol` | `text`, `image` | `text` | `low`, `medium`, `high`, `xhigh`, `max` | `medium`（本服务选定） |
+| `gpt-6.1-sol` | `text`, `image` | `text` | `low`, `medium`, `high`, `xhigh`, `max` | `medium`（官方默认） |
+| `gpt-6.1-terra` | `text`, `image` | `text` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `medium`（官方默认） |
+| `gpt-6-astra` | `text`, `image` | `text` | `low`, `medium`, `high`, `xhigh`, `max` | `medium`（本服务选定） |
+| `gpt-6-sol`、`gpt-6-luna` | `text`, `image` | `text` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `medium`（官方默认） |
+| `gpt-6-cyber` | `text`, `image` | `text` | 模型页未列出可选范围，保留通用兜底 | `medium`（通用兜底） |
 
-### GPT-6 Sol / Luna（2026-09-23）
+GPT-6.1 Sol、GPT-6.2 Astra/Sol 不支持 `none` 或 `minimal`，GPT-6 Astra 不支持 `none`。
+公开 API 支持范围未包含 `ultra`；不将客户端或内部配置的额外档位作为公开 API 能力。
+GPT-6 Cyber 需要组织获批 Daybreak Red 权限，目录能力不代表账户已获授权；
+其模型页未公开 effort 范围，因此只补充已确认的输入/输出模态，不猜测完整推理选项。
 
-新增核对的 `gpt-6-sol`、`gpt-6-luna` 均支持
-`none`、`low`、`medium`、`high`、`xhigh`、`max`，官方默认值为 `medium`。
-两者均接受文本和图片输入，仅输出文本，不支持原始音频或视频模态。
+此前 GPT-6.1 Sol 只登记了推理范围，GPT-6.1 Terra 和 GPT-6.2 Astra/Sol 未登记能力，
+标准目录转换时会回退到仅文本，从而使读取目录的客户端禁用图片上传。
+现有 GPT-6 Sol/Luna/Astra 的图片输入声明也已复核。
 当上游目录包含完整匹配的模型 ID 且展示规则允许返回时，在 Codex `models` 条目中补充：
 
-- `supported_reasoning_levels`：上述六档，`default_reasoning_level: "medium"`。
+- `supported_reasoning_levels` 和 `default_reasoning_level`：按上表补充。
 - `input_modalities: ["text", "image"]`。
 - `output_modalities: ["text"]`。
 
 `/openai/models` 与 `/openai/v1/models` 均适用，兼容标准 `data` 和原生 `models` 上游目录。
 上游明确的推理声明、输入/输出模态数组（包括空数组）优先；标准 `data` 列表保持原样。
 不会自动添加模型、放宽展示过滤或按前缀推断自定义部署名的能力。
-此次仅为这两个型号补充已核实的输出默认值，其他型号仍保持原有行为；
 上游标准目录明确提供的 `output_modalities` 数组也会保留到 Codex 条目。
 模型支持图片生成工具不表示模型本身具有图片输出模态。
 
+部署更新后重启服务，并让客户端刷新模型目录缓存或重新连接自定义提供商。
+检查 `/openai/models` 或 `/openai/v1/models` 的对应 `models` 条目包含 `image`。
+若上游明确声明 `input_modalities: ["text"]` 或 `[]`，本服务保留该部署限制；
+需要先核对上游的模型映射与能力声明。
+
+图片请求通过现有 Responses 链路传递 `input_image`，保留内联 Base64、`image_url`、
+`file_id` 和 `detail`。本地测试覆盖上述七个通用型号的直通开关及 Codex 适配开关，
+以及真实 HTTP 模型目录与图片请求转发。未调用真实 OpenAI/Azure 账户进行图片识别验证。
+
 来源：
 
+- https://developers.openai.com/api/docs/models/all
+- https://developers.openai.com/api/docs/models/gpt-6.2-astra
+- https://developers.openai.com/api/docs/models/gpt-6.2-sol
+- https://developers.openai.com/api/docs/models/gpt-6.1-sol
+- https://developers.openai.com/api/docs/models/gpt-6.1-terra
+- https://developers.openai.com/api/docs/models/gpt-6-astra
 - https://developers.openai.com/api/docs/models/gpt-6-sol
 - https://developers.openai.com/api/docs/models/gpt-6-luna
+- https://developers.openai.com/api/docs/models/gpt-6-cyber
+- https://developers.openai.com/api/docs/guides/deployment-checklist#set-up-reasoningeffort
+- https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort
 
 ### 原有模型来源
 
 来源：
 
-- https://developers.openai.com/api/docs/models/gpt-6-astra
 - https://developers.openai.com/api/docs/models/gpt-5.6-sol
 - https://developers.openai.com/api/docs/models/gpt-5.6-terra
 - https://developers.openai.com/api/docs/models/gpt-5.6-luna
@@ -140,7 +161,7 @@ gpt-5.6-*
 - https://developers.openai.com/api/docs/models/gpt-5.3-codex
 - https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide
 
-Astra 模型页列出了支持范围，但未明确默认值，因此本服务选择 `medium`；Codex 指南建议
+GPT-6 Astra、GPT-6.2 Astra/Sol 的来源未明确 API 默认值，因此本服务选择 `medium`；Codex 指南建议
 交互编程使用 `medium`，不将其标为已确认的 Azure 默认值。其他五个型号的默认值来自模型页。
 未加入公开 API 模型页未声明的 `ultra` 等档位。
 
@@ -171,12 +192,14 @@ Azure 自定义部署名称、日期后缀和未列出的型号不会按前缀�
 
 ## 自动补充输入模态
 
-于 **2026-09-18** 核对官方模型页、文件/音频指南和 Codex 协议。标准 OpenAI/Azure
+原有映射于 **2026-09-18** 核对官方模型页、文件/音频指南和 Codex 协议；
+GPT-6/6.1/6.2 已于 **2026-12-03** 重新核对（见上文）。标准 OpenAI/Azure
 模型列表经转换后，不再一律声明 `input_modalities: ["text"]`：
 
 | 已确认的模型 | 补充的 `input_modalities` |
 | --- | --- |
-| `gpt-6-astra`、`gpt-5.6-sol`、`gpt-5.6-terra`、`gpt-5.6-luna`、官方别名 `gpt-5.6` | `["text", "image"]` |
+| `gpt-6.2-astra`、`gpt-6.2-sol`、`gpt-6.1-sol`、`gpt-6.1-terra`、`gpt-6-astra`、`gpt-6-sol`、`gpt-6-luna`、`gpt-6-cyber` | `["text", "image"]` |
+| `gpt-5.6-sol`、`gpt-5.6-terra`、`gpt-5.6-luna`、官方别名 `gpt-5.6` | `["text", "image"]` |
 | `gpt-5.5`、`gpt-5.4`、`gpt-5.3-codex`、`gpt-image-2` | `["text", "image"]` |
 | `gpt-5`、`gpt-5-mini`、`gpt-5-nano`、`gpt-5.1`、`gpt-5.2` | `["text", "image"]` |
 | `gpt-4.1`、`gpt-4.1-mini`、`gpt-4.1-nano`、`gpt-4o`、`gpt-4o-mini` | `["text", "image"]` |
