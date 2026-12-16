@@ -93,6 +93,16 @@ GPT-6/6.1/6.2 的能力见下方 2026-12-03 核对结果；以下原有模型的
 | `gpt-image-2` | 无公开 reasoning effort 选项（空数组） | `null` |
 | 其他模型 | `medium` | `medium`（通用兜底） |
 
+### GPT-6.3 Astra（2026-12-16）
+
+按 [OpenAI 官方模型页](https://developers.openai.com/api/docs/models/gpt-6.3-astra) 核对：
+`gpt-6.3-astra` 接受文本、图片和音频，输出文本。固定推理档位为 `low`、`medium`、
+`high`、`xhigh`、`max`。服务目录默认选择 `medium`，不强制改写请求中的 `reasoning.effort`。
+持久推理是独立模式，使用时应省略 `effort`。视频理解是工具能力，不添加 `video` 输入模态。
+
+`/openai/models` 和 `/openai/v1/models` 仅对完整匹配的 `models` 条目补充缺失字段，
+上游明确的能力限制优先。更新后刷新客户端模型目录即可读取新的图片和推理选项。
+
 ### GPT-6 / 6.1 / 6.2（2026-12-03）
 
 已重新核对官方模型目录、各型号模型页和推理指南：
@@ -198,6 +208,7 @@ GPT-6/6.1/6.2 已于 **2026-12-03** 重新核对（见上文）。标准 OpenAI/
 
 | 已确认的模型 | 补充的 `input_modalities` |
 | --- | --- |
+| `gpt-6.3-astra` | `["text", "image", "audio"]` |
 | `gpt-6.2-astra`、`gpt-6.2-sol`、`gpt-6.1-sol`、`gpt-6.1-terra`、`gpt-6-astra`、`gpt-6-sol`、`gpt-6-luna`、`gpt-6-cyber` | `["text", "image"]` |
 | `gpt-5.6-sol`、`gpt-5.6-terra`、`gpt-5.6-luna`、官方别名 `gpt-5.6` | `["text", "image"]` |
 | `gpt-5.5`、`gpt-5.4`、`gpt-5.3-codex`、`gpt-image-2` | `["text", "image"]` |
@@ -235,7 +246,7 @@ Codex 的模态枚举为 `text`、`image`、`audio`，没有 `document`、`file`
   本服务保留内联 `file_data`、`file_url` 和 `file_id`；实际支持的文件类型仍由 Azure 部署决定。
   使用 `file_id` 时须由选中后端可访问；本服务尚未提供 OpenAI Files 上传路由。
   桌面端的本地文件工具、云端文件上传和模型输入是不同处理路径，不能只凭目录保证所有附件可用。
-- **语音**：上述 GPT-5/5.6/6 视觉模型公开的是文本和图片输入，不将原始音频能力强行加给它们。
+- **语音**：上述 GPT-5、GPT-6 至 6.2 视觉模型公开的是文本和图片输入，不将原始音频能力强行加给它们。
   `gpt-audio` 需要 Chat Completions 音频输入路径，`gpt-realtime` 需要 Realtime 会话路径；
   本服务当前 `/openai` 的对话转发走 Responses，尚未提供原生音频 Chat Completions、
   转写或 Realtime 转发。目录声明只描述模型，不会打通这些链路。

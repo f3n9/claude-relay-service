@@ -4,6 +4,10 @@
 // Exact model IDs only: Azure deployment aliases do not establish model identity.
 const profiles = new Map([
   [
+    'gpt-6.3-astra',
+    { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' }
+  ],
+  [
     'gpt-6.2-astra',
     { efforts: ['low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' }
   ],

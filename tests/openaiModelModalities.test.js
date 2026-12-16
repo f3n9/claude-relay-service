@@ -44,6 +44,7 @@ const visionModels = [
   'gpt-4o-mini-2024-07-18'
 ]
 const audioModels = [
+  ['gpt-6.3-astra', ['text', 'image', 'audio']],
   ['gpt-audio', ['text', 'audio']],
   ['gpt-audio-2025-08-28', ['text', 'audio']],
   ['gpt-audio-mini', ['text', 'audio']],
@@ -139,6 +140,7 @@ test('returned arrays cannot modify subsequent catalog defaults', () => {
 })
 
 test.each([
+  ['gpt-6.3-astra', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6.2-astra', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6.2-sol', ['low', 'medium', 'high', 'xhigh', 'max']],
   ['gpt-6.1-sol', ['low', 'medium', 'high', 'xhigh', 'max']],
@@ -179,6 +181,7 @@ test.each([
   'gpt-6.1-sol-custom',
   'gpt-6.1-terra-2099-01-01',
   'gpt-6.2-sol-custom',
+  'gpt-6.3-astra-2099-01-01',
   'gpt-6.2-astra-2099-01-01',
   'gpt-6.2',
   'gpt-6.1-astra'

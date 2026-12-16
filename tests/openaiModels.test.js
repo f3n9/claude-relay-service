@@ -404,6 +404,7 @@ test.each(['data', 'models'])(
   async (format) => {
     const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
     const profiles = [
+      ['gpt-6.3-astra', efforts, ['text', 'image', 'audio']],
       ['gpt-6.2-astra', efforts],
       ['gpt-6.2-sol', efforts],
       ['gpt-6.1-sol', efforts],
@@ -439,7 +440,7 @@ test.each(['data', 'models'])(
         expect(res.body.data).toEqual(entries.slice(0, allowedIds.length))
       }
       for (const [index, model] of res.body.models.entries()) {
-        expect(model.input_modalities).toEqual(['text', 'image'])
+        expect(model.input_modalities).toEqual(profiles[index][2] ?? ['text', 'image'])
         expect(model.output_modalities).toEqual(['text'])
         expect(model.default_reasoning_level).toBe('medium')
         expect(model.supported_reasoning_levels.map((level) => level.effort)).toEqual(
@@ -466,6 +467,7 @@ test.each(['data', 'models'])(
 test('real HTTP preserves Azure input capabilities through both discovery aliases', async () => {
   const upstream = express()
   const data = [
+    { id: 'gpt-6.3-astra', object: 'model' },
     { id: 'gpt-6.2-astra', object: 'model' },
     { id: 'gpt-6.2-sol', object: 'model' },
     { id: 'gpt-6.1-sol', object: 'model' },
@@ -495,6 +497,7 @@ test('real HTTP preserves Azure input capabilities through both discovery aliase
       expect(res.status).toBe(200)
       expect(res.body.data).toEqual(data)
       expect(res.body.models.map((model) => [model.slug, model.input_modalities])).toEqual([
+        ['gpt-6.3-astra', ['text', 'image', 'audio']],
         ['gpt-6.2-astra', ['text', 'image']],
         ['gpt-6.2-sol', ['text', 'image']],
         ['gpt-6.1-sol', ['text', 'image']],

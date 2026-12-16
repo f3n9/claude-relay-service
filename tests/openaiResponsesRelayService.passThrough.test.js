@@ -158,6 +158,7 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
 
   it.each(
     [
+      'gpt-6.3-astra',
       'gpt-6.2-astra',
       'gpt-6.2-sol',
       'gpt-6.1-sol',
@@ -284,6 +285,7 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
         })
         relay.use('/openai', routes)
         for (const model of [
+          'gpt-6.3-astra',
           'gpt-6.2-astra',
           'gpt-6.2-sol',
           'gpt-6.1-sol',
@@ -322,7 +324,7 @@ describe('openaiResponsesRelayService passThrough behavior', () => {
           expect(res.body.model).toBe(model)
           expect(received[received.length - 1]).toEqual(body)
         }
-        expect(received).toHaveLength(7)
+        expect(received).toHaveLength(8)
       } finally {
         await new Promise((resolve) => server.close(resolve))
       }

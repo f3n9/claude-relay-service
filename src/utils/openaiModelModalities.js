@@ -52,7 +52,8 @@ const audioModels = new Set([
   'gpt-audio-mini-2025-10-06',
   'gpt-audio-mini-2025-12-15'
 ])
-const realtimeModels = new Set([
+const visionAudioModels = new Set([
+  'gpt-6.3-astra',
   'gpt-realtime',
   'gpt-realtime-2025-08-28',
   'gpt-realtime-mini',
@@ -61,6 +62,7 @@ const realtimeModels = new Set([
 ])
 // Output profiles are added only for models whose output has been verified here.
 const textOutputModels = new Set([
+  'gpt-6.3-astra',
   'gpt-6.2-astra',
   'gpt-6.2-sol',
   'gpt-6.1-terra',
@@ -83,7 +85,7 @@ function getModelInputModalities(modelId, upstream = {}) {
   if (audioModels.has(modelId)) {
     return ['text', 'audio']
   }
-  if (realtimeModels.has(modelId)) {
+  if (visionAudioModels.has(modelId)) {
     return ['text', 'image', 'audio']
   }
   return undefined
