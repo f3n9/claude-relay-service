@@ -640,6 +640,7 @@ class Application {
         logger.info(`📊 Metrics: http://${config.server.host}:${config.server.port}/metrics`)
       })
 
+      openaiRoutes.attachRealtime(this.server)
       const serverTimeout = 600000 // 默认10分钟
       this.server.timeout = serverTimeout
       this.server.keepAliveTimeout = serverTimeout + 5000 // keepAlive 稍长一点

@@ -1952,3 +1952,13 @@ module.exports = router
 module.exports.handleResponses = handleResponses
 module.exports.handleEmbeddings = handleEmbeddings
 module.exports.CODEX_CLI_INSTRUCTIONS = CODEX_CLI_INSTRUCTIONS
+
+module.exports.attachRealtime = (server) =>
+  require('./openaiRealtime').attachRealtime(server, {
+    authenticateApiKey,
+    checkOpenAIPermissions,
+    getOpenAIAuthToken,
+    createProxyAgent,
+    logger,
+    apiKeyService
+  })

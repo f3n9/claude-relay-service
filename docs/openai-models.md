@@ -247,9 +247,14 @@ Codex 的模态枚举为 `text`、`image`、`audio`，没有 `document`、`file`
   使用 `file_id` 时须由选中后端可访问；本服务尚未提供 OpenAI Files 上传路由。
   桌面端的本地文件工具、云端文件上传和模型输入是不同处理路径，不能只凭目录保证所有附件可用。
 - **语音**：上述 GPT-5、GPT-6 至 6.2 视觉模型公开的是文本和图片输入，不将原始音频能力强行加给它们。
-  `gpt-audio` 需要 Chat Completions 音频输入路径，`gpt-realtime` 需要 Realtime 会话路径；
-  本服务当前 `/openai` 的对话转发走 Responses，尚未提供原生音频 Chat Completions、
-  转写或 Realtime 转发。目录声明只描述模型，不会打通这些链路。
+  Codex F8 通过独立的 WebSocket 连接，和 Responses 图片、音频输入分开处理。
+  服务接受 `/openai/realtime`、`/openai/v1/realtime`、`/openai/live`、`/openai/v1/live`。
+  对直接升级 `/openai` 的客户端，`gpt-live-` 开头的模型走 Live，其他走 Realtime。
+  反向代理需同时覆盖 `/openai` 本身及子路径，按 README 透传 Upgrade 和 Connection。
+  API 账户需在其基础路径下提供 `/v1/live` 或 `/v1/realtime`（已有 `/v1` 不重复）。
+  模型名原样转发，须匹配上游部署。日志 `Realtime upstream rejected handshake` 中的
+  `endpoint` 和 `status` 表示所选上游拒绝握手。仅对 `response.done` 中的 usage 统计
+  token，未覆盖 Live 按时长计费。
   桌面听写、实时语音还可能调用客户端独立服务，不能仅靠增加模态字段启用。
 
 验证包含标准/原生目录、双路由 HTTP 返回、上游模态优先、展示过滤、旧模型兼容，以及
