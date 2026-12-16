@@ -1,4 +1,5 @@
 const http = require('http')
+const { randomUUID } = require('crypto')
 const express = require('express')
 const { WebSocket, WebSocketServer } = require('ws')
 
@@ -178,6 +179,7 @@ function attachRealtime(
             }
           }
           logger?.warn('Realtime upstream rejected handshake', {
+            upgradeId: req.upgradeTrace.upgradeId,
             accountId,
             endpoint,
             status,
@@ -210,6 +212,12 @@ function attachRealtime(
           res.detachSocket(socket)
           socket.once('close', () => res.emit('close'))
           wss.handleUpgrade(req, socket, req.upgradeHead, (client) => {
+            logger?.info('WebSocket upgrade accepted', {
+              ...req.upgradeTrace,
+              accountId,
+              endpoint,
+              status: 101
+            })
             bridge(client, upstream, azure && live ? (data) => liveStart(data, deployment) : null)
             bridge(upstream, client)
             upstream.on('message', (data, binary) => {
@@ -252,6 +260,10 @@ function attachRealtime(
     }
   )
   server.on('upgrade', (req, socket, head) => {
+    const path = req.url.split('?')[0].slice(0, 160)
+    const trace = { upgradeId: randomUUID(), path }
+    req.upgradeTrace = trace
+    logger?.info('WebSocket upgrade received', trace)
     socket.on('error', () => socket.destroy())
     if (
       req.headers.upgrade?.toLowerCase() !== 'websocket' ||
@@ -263,7 +275,10 @@ function attachRealtime(
     // Upgrade requests bypass Express. Keep the auth response alive until the socket closes.
     const res = new http.ServerResponse(req)
     res.assignSocket(socket)
-    res.once('finish', () => socket.end())
+    res.once('finish', () => {
+      logger?.warn('WebSocket upgrade rejected', { ...trace, status: res.statusCode })
+      socket.end()
+    })
     socket.setTimeout(0)
     req.upgradeHead = head
     app(req, res)

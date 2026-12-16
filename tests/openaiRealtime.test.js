@@ -12,7 +12,9 @@ test('Codex voice upgrade authenticates before scheduling and relays both ways',
     apiKey: 'provider-test'
   }
   const select = jest.fn(async () => ({ accountType: 'openai-responses', account }))
+  const logger = { info: jest.fn(), warn: jest.fn() }
   attachRealtime(server, {
+    logger,
     authenticateApiKey(req, res, next) {
       if (!req.headers.authorization) {
         return res.sendStatus(401)
@@ -33,6 +35,10 @@ test('Codex voice upgrade authenticates before scheduling and relays both ways',
   try {
     await expect(once(new WebSocket(`${base}/realtime`), 'open')).rejects.toThrow('401')
     await expect(once(new WebSocket(`${base}/responses`), 'open')).rejects.toThrow('404')
+    expect(logger.warn).toHaveBeenCalledWith(
+      'WebSocket upgrade rejected',
+      expect.objectContaining({ path: '/openai/responses', status: 404 })
+    )
     expect(select).not.toHaveBeenCalled()
     for (const path of ['', '/realtime', '/v1/realtime', '/v1/live']) {
       const client = new WebSocket(`${base + path}?model=gpt-realtime&unrelated=drop`, {
@@ -60,6 +66,11 @@ test('Codex voice upgrade authenticates before scheduling and relays both ways',
     })
     const [hello] = await once(voice, 'message')
     expect(JSON.parse(hello.toString())[0]).toBe('/openai/v1/live?model=gpt-live-1.1-codex')
+    expect(logger.info).toHaveBeenCalledWith(
+      'WebSocket upgrade accepted',
+      expect.objectContaining({ endpoint: 'live', path: '/openai', status: 101 })
+    )
+    expect(JSON.stringify(logger.info.mock.calls)).not.toContain('relay-test')
     voice.close()
     await once(voice, 'close')
     const rejected = http.createServer((_req, res) => res.writeHead(404).end())
