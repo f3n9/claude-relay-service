@@ -2,13 +2,58 @@ const http = require('http')
 const express = require('express')
 const { WebSocket, WebSocketServer } = require('ws')
 
-function bridge(source, target) {
+// Azure GA voice endpoints do not use the Responses API version.
+function azureVoiceTarget(url, live, model) {
+  if (
+    !['.openai.azure.com', '.services.ai.azure.com', '.cognitiveservices.azure.com'].some(
+      (suffix) => url.hostname.endsWith(suffix)
+    )
+  ) {
+    return false
+  }
+  url.pathname = live ? '/openai/v1/live/sessions' : '/openai/v1/realtime'
+  url.searchParams.delete('api-version')
+  url.searchParams.delete('model')
+  if (!live && model) {
+    url.searchParams.set('model', model)
+  }
+  return true
+}
+
+function liveDeployment(model, override) {
+  return model === 'gpt-live-1.1-codex' && override ? override : model
+}
+
+function liveStart(data, model) {
+  const event = JSON.parse(data.toString())
+  if (
+    !['session.update', 'session.start'].includes(event?.type) ||
+    !event.session ||
+    typeof event.session !== 'object' ||
+    Array.isArray(event.session) ||
+    !model
+  ) {
+    throw new Error('Expected Live session configuration')
+  }
+  return JSON.stringify({ ...event, type: 'session.start', session: { ...event.session, model } })
+}
+
+function bridge(source, target, firstFrame) {
   source.on('message', (data, binary) => {
     if (target.readyState !== WebSocket.OPEN) {
       return
     }
     if (target.bufferedAmount > 8 * 1024 * 1024) {
       source.close(1013)
+      return
+    }
+    if (firstFrame) {
+      try {
+        target.send(firstFrame(data))
+        firstFrame = null
+      } catch {
+        source.close(1008, 'Invalid Live session configuration')
+      }
       return
     }
     target.send(data, { binary })
@@ -81,7 +126,22 @@ function attachRealtime(
         if (api && account.apiVersion && url.hostname !== 'api.openai.com') {
           url.searchParams.set('api-version', account.apiVersion)
         }
-        const headers = { authorization: `Bearer ${api ? account.apiKey : accessToken}` }
+        const azure = api && azureVoiceTarget(url, live, model)
+        const deployment =
+          azure && live ? liveDeployment(model, process.env.AZURE_OPENAI_LIVE_DEPLOYMENT) : model
+        if (
+          azure &&
+          live &&
+          (!deployment ||
+            (key.enableModelRestriction &&
+              key.enableModelRestriction !== 'false' &&
+              key.restrictedModels?.includes(deployment)))
+        ) {
+          return fail(deployment ? 403 : 400)
+        }
+        const headers = azure
+          ? { 'api-key': account.apiKey }
+          : { authorization: `Bearer ${api ? account.apiKey : accessToken}` }
         if (!api) {
           headers['chatgpt-account-id'] = account.accountId || account.chatgptUserId || accountId
         }
@@ -105,14 +165,36 @@ function attachRealtime(
         })
         socket.once('close', () => upstream.terminate())
         socket.once('end', () => socket.destroy())
+        let rejected = false
         upstream.once('unexpected-response', (_, response) => {
           const status = response.statusCode
-          logger?.warn('Realtime upstream rejected handshake', { accountId, endpoint, status })
+          rejected = true
+          let redirectHost
+          if (response.headers.location) {
+            try {
+              redirectHost = new URL(response.headers.location, url).hostname
+            } catch {
+              redirectHost = 'invalid'
+            }
+          }
+          logger?.warn('Realtime upstream rejected handshake', {
+            accountId,
+            endpoint,
+            status,
+            host: url.hostname,
+            path: url.pathname,
+            model: deployment,
+            redirectHost,
+            requestId: response.headers['apim-request-id'] || response.headers['x-request-id']
+          })
           response.destroy()
           upstream.terminate()
           fail(status >= 400 ? status : 502)
         })
         upstream.on('error', (err) => {
+          if (rejected) {
+            return
+          }
           logger?.warn('Realtime upstream connection error', {
             accountId,
             endpoint,
@@ -128,7 +210,7 @@ function attachRealtime(
           res.detachSocket(socket)
           socket.once('close', () => res.emit('close'))
           wss.handleUpgrade(req, socket, req.upgradeHead, (client) => {
-            bridge(client, upstream)
+            bridge(client, upstream, azure && live ? (data) => liveStart(data, deployment) : null)
             bridge(upstream, client)
             upstream.on('message', (data, binary) => {
               if (binary) {
@@ -155,7 +237,7 @@ function attachRealtime(
                   usage.output_tokens || 0,
                   0,
                   cached,
-                  event.response.model || model || 'gpt-realtime',
+                  event.response.model || deployment || 'gpt-realtime',
                   accountId,
                   accountType
                 )
@@ -187,4 +269,4 @@ function attachRealtime(
     app(req, res)
   })
 }
-module.exports = { attachRealtime }
+module.exports = { attachRealtime, azureVoiceTarget, liveDeployment, liveStart }

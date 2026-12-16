@@ -84,3 +84,30 @@ test('Codex voice upgrade authenticates before scheduling and relays both ways',
     upstream.close()
   }
 })
+
+test('Azure Live uses sessions and starts with the selected deployment', () => {
+  const { azureVoiceTarget, liveStart } = require('../src/routes/openaiRealtime')
+  for (const base of [
+    'https://demo.openai.azure.com',
+    'https://demo.services.ai.azure.com/openai/v1?api-version=old'
+  ]) {
+    const url = new URL(base)
+    expect(azureVoiceTarget(url, true, 'gpt-live-1.1-codex')).toBe(true)
+    expect(url.pathname + url.search).toBe('/openai/v1/live/sessions')
+    expect(azureVoiceTarget(url, false, 'voice')).toBe(true)
+    expect(url.pathname + url.search).toBe('/openai/v1/realtime?model=voice')
+  }
+  expect(azureVoiceTarget(new URL('https://example.org'), true, 'voice')).toBe(false)
+  const session = { instructions: 'test', delegation: { type: 'client' } }
+  expect(
+    JSON.parse(liveStart(JSON.stringify({ type: 'session.update', session }), 'voice'))
+  ).toEqual({ type: 'session.start', session: { ...session, model: 'voice' } })
+  expect(() => liveStart('{', 'voice')).toThrow()
+})
+
+test('Azure Live preserves the Codex deployment unless explicitly overridden', () => {
+  const { liveDeployment } = require('../src/routes/openaiRealtime')
+  expect(liveDeployment('gpt-live-1.1-codex')).toBe('gpt-live-1.1-codex')
+  expect(liveDeployment('gpt-live-1.1-codex', 'voice')).toBe('voice')
+  expect(liveDeployment('custom', 'voice')).toBe('custom')
+})

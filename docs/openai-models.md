@@ -252,7 +252,13 @@ Codex 的模态枚举为 `text`、`image`、`audio`，没有 `document`、`file`
   对直接升级 `/openai` 的客户端，`gpt-live-` 开头的模型走 Live，其他走 Realtime。
   反向代理需同时覆盖 `/openai` 本身及子路径，按 README 透传 Upgrade 和 Connection。
   API 账户需在其基础路径下提供 `/v1/live` 或 `/v1/realtime`（已有 `/v1` 不重复）。
-  模型名原样转发，须匹配上游部署。日志 `Realtime upstream rejected handshake` 中的
+  Azure 公有云资源域名例外：Live 使用 `/openai/v1/live/sessions`，首帧转为
+  `session.start`。`gpt-live-1.1-codex` 默认原样传递，仅在部署名不同时通过服务环境变量
+  `AZURE_OPENAI_LIVE_DEPLOYMENT` 指定实际部署名。Realtime 使用 `/openai/v1/realtime?model=部署名`。
+  两者不带 `api-version`，使用账户的 `api-key` 请求头。使用 Azure OpenAI 资源端点，
+  不自动跟随重定向。参见 [Live](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/gpt-live)
+  和 [Realtime](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/realtime-audio-websockets)。
+  其他模型名原样转发，须匹配上游部署。日志 `Realtime upstream rejected handshake` 中的
   `endpoint` 和 `status` 表示所选上游拒绝握手。仅对 `response.done` 中的 usage 统计
   token，未覆盖 Live 按时长计费。
   桌面听写、实时语音还可能调用客户端独立服务，不能仅靠增加模态字段启用。
